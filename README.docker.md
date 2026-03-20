@@ -14,7 +14,7 @@ git clone https://github.com/ai-naymul/BrowserPilot.git
 cd BrowserPilot
 
 # Create environment file
-echo 'GOOGLE_API_KEY=your_actual_api_key_here' > .env
+echo 'NVIDIA_API_KEY=your_actual_api_key_here' > .env
 
 # Run with Docker Compose
 docker-compose up -d
@@ -48,7 +48,7 @@ Set these environment variables for the container:
 
 ```bash
 # Required
-GOOGLE_API_KEY=your_gemini_api_key_here
+NVIDIA_API_KEY=your_nvidia_api_key_here
 
 # Optional - Proxy configuration
 SCRAPER_PROXIES='[{"server": "http://proxy1:port", "username": "user", "password": "pass"}]'
@@ -103,8 +103,8 @@ The final image is approximately 2.5GB due to:
 # Check logs
 docker logs browserpilot
 
-# Common issue: Missing GOOGLE_API_KEY
-docker run -e GOOGLE_API_KEY=your_key_here browserpilot
+# Common issue: Missing NVIDIA_API_KEY
+docker run -e NVIDIA_API_KEY=your_key_here browserpilot
 ```
 
 **Browser crashes or fails:**
@@ -153,7 +153,7 @@ docker run -it \
   -p 8000:8000 \
   -v $(pwd)/backend:/app/backend \
   -v $(pwd)/outputs:/app/outputs \
-  -e GOOGLE_API_KEY=your_key_here \
+  -e NVIDIA_API_KEY=your_key_here \
   browserpilot \
   python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 ```

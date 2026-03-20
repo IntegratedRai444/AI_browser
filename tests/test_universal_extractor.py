@@ -6,7 +6,7 @@ from backend.universal_extractor import UniversalExtractor
 
 @pytest.fixture
 def extractor():
-    with patch("backend.universal_extractor.genai"):
+    with patch("backend.universal_extractor.openai"):
         return UniversalExtractor()
 
 

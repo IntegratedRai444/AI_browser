@@ -1,9 +1,9 @@
 import asyncio, json, base64, re
 from pathlib import Path
 from typing import Literal
-from backend.smart_browser_controller import SmartBrowserController
-from backend.vision_model import decide
-from backend.universal_extractor import UniversalExtractor
+from smart_browser_controller import SmartBrowserController
+from vision_model import decide
+from universal_extractor import UniversalExtractor
 
 def detect_format_from_prompt(prompt: str, default_fmt: str) -> str:
     """Detect format from prompt text and override default if found"""

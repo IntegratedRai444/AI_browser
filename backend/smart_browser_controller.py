@@ -3,9 +3,9 @@
 import asyncio
 import time
 from urllib.parse import urlparse
-from backend.browser_controller import BrowserController
-from backend.proxy_manager import SmartProxyManager
-from backend.anti_bot_detection import AntiBotVisionModel
+from browser_controller import BrowserController
+from proxy_manager import SmartProxyManager
+from anti_bot_detection import AntiBotVisionModel
 import logging
 import base64
 logger = logging.getLogger(__name__)

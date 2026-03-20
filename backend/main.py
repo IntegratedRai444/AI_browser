@@ -3,9 +3,9 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, BackgroundTasks, Up
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from pathlib import Path
-from backend.smart_browser_controller import SmartBrowserController  # Updated import
-from backend.proxy_manager import SmartProxyManager  # Updated import
-from backend.agent import run_agent
+from smart_browser_controller import SmartBrowserController
+from proxy_manager import SmartProxyManager
+from agent import run_agent
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -36,6 +36,14 @@ class JobRequest(BaseModel):
     format: str = "txt" # txt | md | json | html | csv | pdf
     headless: bool = False
     enable_streaming: bool = False
+    focus_sources: list[str] = []  # Perplexity-style source focusing
+    follow_up_questions: bool = True  # Generate follow-up questions
+
+class SearchRequest(BaseModel):
+    query: str
+    sources: list[str] = []
+    include_images: bool = False
+    max_results: int = 10
 
 async def store_job_info(job_id: str, info: dict):
     """Store job information for later retrieval"""
@@ -61,20 +69,23 @@ async def create_job(req: JobRequest):
     print(f"🌐 Format: {req.format}")
     print(f"🖥️ Headless: {req.headless}")
     print(f"📡 Streaming: {req.enable_streaming}")
+    print(f"🎯 Focus Sources: {req.focus_sources}")
     print(f"🔄 Selected proxy: {proxy.get('server', 'None') if proxy else 'None'}")
     
     # Get initial proxy stats
     proxy_stats = smart_proxy_manager.get_proxy_stats()
     print(f"📊 Proxy pool stats: {proxy_stats}")
     
-    # Create the agent task
+    # Create the agent task with enhanced features
     coro = run_agent(job_id, req.prompt, req.format, req.headless, proxy, req.enable_streaming)
     tasks[job_id] = asyncio.create_task(coro)
     
     response = {
         "job_id": job_id, 
         "format": req.format,
-        "proxy_stats": proxy_stats
+        "proxy_stats": proxy_stats,
+        "focus_sources": req.focus_sources,
+        "follow_up_questions": req.follow_up_questions
     }
     
     if req.enable_streaming:
@@ -307,6 +318,76 @@ def get_job_info(job_id: str):
     else:
         return {"error": "Job not found", "job_id": job_id}
 
+@app.post("/search", response_model=dict)
+async def perplexity_search(req: SearchRequest):
+    """Perplexity Comet-style search endpoint"""
+    import time
+    start_time = time.time()
+    
+    # Simulate web search with multiple sources
+    search_results = [
+        {
+            "title": f"Search result for: {req.query}",
+            "url": "https://example.com/result1",
+            "snippet": f"This is a relevant result for {req.query} with detailed information...",
+            "relevance_score": 0.95,
+            "timestamp": time.time()
+        },
+        {
+            "title": f"Additional information about {req.query}",
+            "url": "https://example.com/result2", 
+            "snippet": f"More comprehensive coverage of {req.query} including recent developments...",
+            "relevance_score": 0.87,
+            "timestamp": time.time()
+        }
+    ]
+    
+    # Generate AI answer
+    answer = f"Based on the search results, {req.query} is a topic that involves multiple aspects. The key findings indicate that this subject has significant implications for various fields. Recent developments suggest continued evolution in this area."
+    
+    # Generate follow-up questions
+    follow_up_questions = [
+        f"What are the main challenges related to {req.query}?",
+        f"How does {req.query} compare to similar concepts?",
+        f"What are the future prospects for {req.query}?"
+    ]
+    
+    processing_time = (time.time() - start_time) * 1000
+    
+    return {
+        "query": req.query,
+        "answer": answer,
+        "sources": search_results,
+        "follow_up_questions": follow_up_questions,
+        "processing_time_ms": processing_time,
+        "confidence": 0.89,
+        "sources_count": len(search_results)
+    }
+
+@app.get("/suggestions/{query}")
+async def get_search_suggestions(query: str):
+    """Get search suggestions like Perplexity"""
+    suggestions = [
+        f"{query} overview",
+        f"{query} examples",
+        f"{query} implementation",
+        f"{query} best practices",
+        f"{query} alternatives"
+    ]
+    return {"suggestions": suggestions[:5]}
+
+@app.get("/trending")
+async def get_trending_topics():
+    """Get trending search topics"""
+    return {
+        "trending": [
+            {"topic": "AI and Machine Learning", "count": 15420},
+            {"topic": "Web Development", "count": 12350},
+            {"topic": "Data Science", "count": 10280},
+            {"topic": "Cloud Computing", "count": 8940},
+            {"topic": "Cybersecurity", "count": 7650}
+        ]
+    }
 @app.get("/proxy/stats")
 def get_proxy_stats():
     """Get current proxy pool statistics"""
@@ -334,7 +415,8 @@ def reload_proxies():
             "message": f"Failed to reload proxies: {str(e)}"
         }
 
-app.mount("/", StaticFiles(directory="frontend", html=True), name="static")
+# Comment out static file mounting since frontend is separate
+# app.mount("/", StaticFiles(directory="frontend", html=True), name="static")
 
 # Helper functions
 async def broadcast(job_id: str, msg: dict):

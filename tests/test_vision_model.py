@@ -25,10 +25,10 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-# Patch genai before importing vision_model since it configures at module level
+# Patch NVIDIA API before importing vision_model since it configures at module level
 import unittest.mock
 sys.modules["dotenv"] = MagicMock()
-with patch.dict(os.environ, {"GOOGLE_API_KEY": "fake-key"}):
+with patch.dict(os.environ, {"NVIDIA_API_KEY": "fake-key"}):
     from backend.vision_model import (
         detect_website_type,
         parse_ai_response,

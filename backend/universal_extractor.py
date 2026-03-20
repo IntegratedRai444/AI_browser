@@ -1,9 +1,10 @@
 import json
+import os
 import asyncio
 import functools
 from typing import Dict, Any, List, Optional
-import google.generativeai as genai
-from backend.browser_controller import BrowserController
+import openai
+from browser_controller import BrowserController
 import base64
 from bs4 import BeautifulSoup
 import pandas as pd
@@ -12,8 +13,16 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet
 from pathlib import Path
 import re
+from dotenv import load_dotenv
 
-MODEL = genai.GenerativeModel("gemini-2.5-flash-preview-05-20")
+load_dotenv()
+
+# Configure NVIDIA API through OpenAI client
+client = openai.OpenAI(
+    base_url="https://integrate.api.nvidia.com/v1",
+    api_key=os.getenv("NVIDIA_API_KEY")
+)
+MODEL = "nvidia/nemotron-4-340b-instruct"  # NVIDIA vision model
 
 UNIVERSAL_EXTRACTION_PROMPT = """
 You are a universal data extraction specialist. Your task is to analyze any webpage and extract the most relevant information based on the user's specific goal.
@@ -217,7 +226,7 @@ class UniversalExtractor:
                 return "Content extraction failed"
     
     async def _ai_extract(self, goal: str, url: str, title: str, website_type: str, content: str) -> Dict[str, Any]:
-        """Use AI to extract relevant information based on context"""
+        """Use NVIDIA AI to extract relevant information based on context"""
         try:
             prompt = UNIVERSAL_EXTRACTION_PROMPT.format(
                 goal=goal,
@@ -227,12 +236,25 @@ class UniversalExtractor:
                 content=content
             )
             
+            # Create messages for NVIDIA API
+            messages = [
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ]
+            
+            # Make API call to NVIDIA
             response = await asyncio.to_thread(
-                functools.partial(MODEL.generate_content, prompt)
+                client.chat.completions.create,
+                model=MODEL,
+                messages=messages,
+                max_tokens=2000,
+                temperature=0.1
             )
             
             # Parse AI response
-            raw_text = response.text
+            raw_text = response.choices[0].message.content
             
             # Extract JSON from response
             start = raw_text.find('{')
@@ -249,7 +271,7 @@ class UniversalExtractor:
                     "website_type": website_type,
                     "extraction_goal": goal,
                     "extraction_timestamp": asyncio.get_event_loop().time(),
-                    "extraction_method": "ai_powered"
+                    "extraction_method": "nvidia_ai_powered"
                 }
                 
                 return extracted_data
@@ -269,7 +291,7 @@ class UniversalExtractor:
                 }
                 
         except Exception as e:
-            print(f"❌ AI extraction failed: {e}")
+            print(f"❌ NVIDIA AI extraction failed: {e}")
             return self._create_fallback_structure(content, url, title, website_type, goal)
     
     def _create_fallback_structure(self, content: str, url: str, title: str, website_type: str, goal: str) -> Dict[str, Any]:

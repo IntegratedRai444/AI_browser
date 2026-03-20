@@ -8,8 +8,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      # Required: Add your Google AI API key
-      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      # Required: Add your NVIDIA API key
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY}
       # Optional: Proxy configuration
       - SCRAPER_PROXIES=${SCRAPER_PROXIES:-[]}
     volumes:

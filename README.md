@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/39d2ed68-e121-49b9-817e-2eb5edc25627
 ## Why You'll Love This
 
 ### It Actually "Sees" Websites
-- Uses Google's Gemini AI to look at pages like you do
+- Uses NVIDIA's AI to look at pages like you do
 - Automatically figures out if it's looking at Amazon, LinkedIn, or your random blog
 - Clicks the right buttons even when websites change their design
 - Works on literally any website (yes, even the weird ones)
@@ -66,12 +66,13 @@ docker-compose up -d
 Open `http://localhost:8000` and you're ready to go! 🚀
 
 [📖 Full Docker Documentation](README.docker.md)
+[🤖 NVIDIA AI Setup Guide](NVIDIA_SETUP.md)
 
 ### 💻 Manual Installation
 
 ### What You'll Need
 - Python 3.8 or newer (check with `python --version`)
-- A Google AI API key (free to get, just sign up at ai.google.dev)
+- A NVIDIA AI API key (free to get, just sign up at NVIDIA's API portal)
 - Some proxies if you're planning to scrape heavily (optional but recommended)
 
 ### Let's Get This Running
@@ -91,7 +92,7 @@ Open `http://localhost:8000` and you're ready to go! 🚀
 3. **Add your secrets**
    ```bash
    # Create a .env file (don't worry, it's gitignored)
-   echo 'GOOGLE_API_KEY=your_actual_api_key_here' > .env
+   echo 'NVIDIA_API_KEY=your_actual_api_key_here' > .env
    echo 'SCRAPER_PROXIES=[{"server": "http://proxy1:port", "username": "user", "password": "pass"}]' >> .env
    ```
 
@@ -200,7 +201,7 @@ Just talk to it naturally:
 ### Environment Variables
 ```bash
 # Required
-GOOGLE_API_KEY=your_gemini_api_key_here
+NVIDIA_API_KEY=your_nvidia_api_key_here
 
 # Optional
 SCRAPER_PROXIES=your_proxy_configuration
@@ -229,6 +230,6 @@ For big changes, maybe open an issue first so we can chat about it.
 ## 🙏 Acknowledgments
 
 - [Playwright](https://playwright.dev/) for browser automation
-- [Google Gemini](https://ai.google.dev/) for vision AI capabilities
+- [NVIDIA AI](https://www.nvidia.com/) for vision AI capabilities
 - [FastAPI](https://fastapi.tiangolo.com/) for the backend framework
 - Open source community for inspiration and tools

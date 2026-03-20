@@ -6,8 +6,8 @@ from backend.anti_bot_detection import AntiBotVisionModel
 
 @pytest.fixture
 def anti_bot_model(monkeypatch):
-    monkeypatch.setenv("GOOGLE_API_KEY", "fake-key-for-testing")
-    with patch("backend.anti_bot_detection.genai") as mock_genai:
+    monkeypatch.setenv("NVIDIA_API_KEY", "fake-key-for-testing")
+    with patch("backend.anti_bot_detection.openai") as mock_openai:
         model = AntiBotVisionModel()
     return model
 

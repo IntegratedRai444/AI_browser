@@ -1,6 +1,6 @@
 import os
 import base64
-import google.generativeai as genai
+import openai
 from dotenv import load_dotenv
 import json
 import asyncio
@@ -10,12 +10,16 @@ import io
 
 load_dotenv()
 
-genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
-MODEL = genai.GenerativeModel("gemini-2.5-flash-preview-05-20")
+# Configure NVIDIA API through OpenAI client
+client = openai.OpenAI(
+    base_url="https://integrate.api.nvidia.com/v1",
+    api_key=os.getenv("NVIDIA_API_KEY")
+)
+MODEL = "nvidia/nemotron-4-340b-instruct"  # NVIDIA vision model
 
 # Universal system prompt - works for ANY website
 SYSTEM_PROMPT = """
-You are a universal web automation agent that can navigate and interact with ANY website to accomplish user goals.
+You are a universal web automation agent powered by NVIDIA AI that can navigate and interact with ANY website to accomplish user goals.
 
 You will receive:
 1. A screenshot of the current webpage
@@ -80,8 +84,8 @@ REMEMBER: Be universal - work with ANY website structure, ANY content type, ANY 
 """
 
 async def decide(img_bytes: bytes, page_state, goal: str) -> dict:
-    """Universal AI decision making for any website"""
-    print(f"🤖 Universal AI decision")
+    """Universal AI decision making for any website using NVIDIA"""
+    print(f"🤖 NVIDIA AI decision")
     print(f"📊 Image size: {len(img_bytes)} bytes")
     print(f"🎯 Goal: {goal}")
     print(f"🖱️ Interactive elements: {len(page_state.selector_map)}")
@@ -95,16 +99,17 @@ async def decide(img_bytes: bytes, page_state, goal: str) -> dict:
         
         compressed_buffer = io.BytesIO()
         image.save(compressed_buffer, format='JPEG', quality=75, optimize=True)
-        compressed_image = Image.open(compressed_buffer)
+        
+        # Convert to base64 for NVIDIA API
+        img_base64 = base64.b64encode(compressed_buffer.getvalue()).decode('utf-8')
 
-        # Create comprehensive element information (dynamic based on content)
+        # Create comprehensive element information
         interactive_elements = []
-        max_elements = min(20, len(page_state.selector_map))  # Adaptive limit
+        max_elements = min(20, len(page_state.selector_map))
         
         for index in sorted(page_state.selector_map.keys())[:max_elements]:
             elem = page_state.selector_map[index]
             
-            # Dynamic element description based on context
             element_data = {
                 "index": index,
                 "tag": elem.tag_name,
@@ -113,7 +118,6 @@ async def decide(img_bytes: bytes, page_state, goal: str) -> dict:
                 "input": elem.is_input,
             }
             
-            # Add contextual attributes dynamically
             if elem.attributes.get("href"):
                 element_data["link"] = elem.attributes["href"][:100]
             if elem.attributes.get("placeholder"):
@@ -121,7 +125,6 @@ async def decide(img_bytes: bytes, page_state, goal: str) -> dict:
             if elem.attributes.get("type"):
                 element_data["type"] = elem.attributes["type"]
             if elem.attributes.get("class"):
-                # Extract meaningful class hints
                 classes = elem.attributes["class"].lower()
                 if any(hint in classes for hint in ["search", "login", "submit", "button", "nav", "menu"]):
                     element_data["class_hint"] = classes[:50]
@@ -133,8 +136,10 @@ async def decide(img_bytes: bytes, page_state, goal: str) -> dict:
         # Detect website type dynamically
         website_type = detect_website_type(page_state.url, page_state.title, interactive_elements)
         
-        # Create dynamic context-aware prompt
+        # Create prompt for NVIDIA
         prompt = f"""
+{SYSTEM_PROMPT}
+
 USER GOAL: {goal}
 
 CURRENT CONTEXT:
@@ -148,39 +153,47 @@ INTERACTIVE ELEMENTS:
 
 Based on the user's goal and current page context, what is the BEST next action?
 Consider the website type and adapt your strategy accordingly.
+
+Respond with a JSON object containing the action and reason.
 """
 
-        content = [SYSTEM_PROMPT, prompt, compressed_image]
+        # Create messages for NVIDIA API
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_base64}"}}
+                ]
+            }
+        ]
 
-        # Count tokens and send request
-        token_count_response = await asyncio.to_thread(
-            functools.partial(MODEL.count_tokens, content)
-        )
-        input_tokens = token_count_response.total_tokens
-
+        # Make API call to NVIDIA
         response = await asyncio.to_thread(
-            functools.partial(MODEL.generate_content, content)
+            client.chat.completions.create,
+            model=MODEL,
+            messages=messages,
+            max_tokens=1000,
+            temperature=0.1
         )
 
-        raw_text = response.text
-        response_tokens = await count_response_tokens(raw_text)
-        total_tokens = input_tokens + response_tokens
-
+        raw_text = response.choices[0].message.content
+        
         # Parse response with validation
         result = parse_ai_response(raw_text, page_state, goal, website_type)
 
         # Add token usage
         result['token_usage'] = {
-            'prompt_tokens': input_tokens,
-            'response_tokens': response_tokens,
-            'total_tokens': total_tokens
+            'prompt_tokens': response.usage.prompt_tokens if response.usage else 0,
+            'response_tokens': response.usage.completion_tokens if response.usage else 0,
+            'total_tokens': response.usage.total_tokens if response.usage else 0
         }
         
-        print(f"🎯 Universal Result: {result}")
+        print(f"🎯 NVIDIA Result: {result}")
         return result
 
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f"❌ NVIDIA API Error: {e}")
         return {
             "action": "done",
             "error": str(e),
@@ -293,76 +306,3 @@ def extract_search_query(goal: str) -> str:
     words = goal.split()
     query_words = [word for word in words if word.lower() not in stop_words]
     return " ".join(query_words[:6])  # Limit query length
-
-async def count_response_tokens(response_text: str) -> int:
-    """Count tokens in the response text"""
-    try:
-        token_count_response = await asyncio.to_thread(
-            functools.partial(MODEL.count_tokens, response_text)
-        )
-        return token_count_response.total_tokens
-    except Exception as e:
-        print(f"❌ Error counting response tokens: {e}")
-        return len(response_text) // 4
-
-
-## This doesn't work with current response structure or generative model
-# extract token usage
-def extract_token_usage(response):
-    """
-    Extract token usage from various possible locations in the response
-    """
-    try:
-        # Method 1: Check usage_metadata attribute
-        if hasattr(response, 'usage_metadata') and response.usage_metadata:
-            print(f"📊 Found usage_metadata:")
-            print(f"   - Response object: {response.usage_metadata}")
-            return {
-                'prompt_tokens': getattr(response.usage_metadata, 'prompt_token_count', 0),
-                'response_tokens': getattr(response.usage_metadata, 'candidates_token_count', 0),
-                'total_tokens': getattr(response.usage_metadata, 'total_token_count', 0)
-            }
-        
-        # Method 2: Check if it's in the result
-        if hasattr(response, 'result') and response.result:
-            result_dict = response.result.to_dict() if hasattr(response.result, 'to_dict') else {}
-            print(f"📊 Checking result dict: {result_dict.keys() if isinstance(result_dict, dict) else 'Not a dict'}")
-            
-            if 'usage_metadata' in result_dict:
-                usage = result_dict['usage_metadata']
-                return {
-                    'prompt_tokens': usage.get('prompt_token_count', 0),
-                    'response_tokens': usage.get('candidates_token_count', 0),
-                    'total_tokens': usage.get('total_token_count', 0)
-                }
-        
-        # Method 3: Check candidates for token_count
-        if hasattr(response, 'candidates') and response.candidates:
-            candidate = response.candidates[0]
-            if hasattr(candidate, 'token_count'):
-                print(f"📊 Found token_count in candidate: {candidate.token_count}")
-                # This might not give us the breakdown, but it's something
-                return {
-                    'prompt_tokens': 0,  # Not available separately
-                    'response_tokens': candidate.token_count,
-                    'total_tokens': candidate.token_count
-                }
-        
-        # Method 4: Try to access through the internal result
-        if hasattr(response, 'result') and hasattr(response.result, 'candidates'):
-            candidates = response.result.candidates
-            if candidates and len(candidates) > 0:
-                candidate = candidates[0]
-                if hasattr(candidate, 'token_count'):
-                    return {
-                        'prompt_tokens': 0,
-                        'response_tokens': candidate.token_count,
-                        'total_tokens': candidate.token_count
-                    }
-        
-        print("❌ No token usage found in any expected location")
-        return None
-        
-    except Exception as e:
-        print(f"❌ Error extracting token usage: {e}")
-        return None

@@ -1,19 +1,26 @@
 import os
 import base64
-import google.generativeai as genai
+import openai
 import json
 import asyncio
 import functools
 from PIL import Image
 import io
+from dotenv import load_dotenv
+
+load_dotenv()
 
 class AntiBotVisionModel:
     def __init__(self):
-        genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
-        self.model = genai.GenerativeModel("gemini-2.5-flash-preview-05-20")
+        # Configure NVIDIA API through OpenAI client
+        self.client = openai.OpenAI(
+            base_url="https://integrate.api.nvidia.com/v1",
+            api_key=os.getenv("NVIDIA_API_KEY")
+        )
+        self.model = "nvidia/nemotron-4-340b-instruct"  # NVIDIA vision model
     
     async def analyze_anti_bot_page(self, screenshot_b64: str, detection_prompt: str, page_url: str) -> dict:
-        """Analyze page screenshot to detect anti-bot systems"""
+        """Analyze page screenshot to detect anti-bot systems using NVIDIA"""
         try:
             # Convert base64 to PIL Image
             image_data = base64.b64decode(screenshot_b64)
@@ -23,16 +30,33 @@ class AntiBotVisionModel:
             max_size = (1024, 768)
             image.thumbnail(max_size, Image.Resampling.LANCZOS)
             
-            # Create content for analysis
-            content = [detection_prompt, image]
+            # Convert to base64 for NVIDIA API
+            compressed_buffer = io.BytesIO()
+            image.save(compressed_buffer, format='JPEG', quality=75, optimize=True)
+            img_base64 = base64.b64encode(compressed_buffer.getvalue()).decode('utf-8')
             
-            # Send to vision model
+            # Create messages for NVIDIA API
+            messages = [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": detection_prompt},
+                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_base64}"}}
+                    ]
+                }
+            ]
+            
+            # Send to NVIDIA vision model
             response = await asyncio.to_thread(
-                functools.partial(self.model.generate_content, content)
+                self.client.chat.completions.create,
+                model=self.model,
+                messages=messages,
+                max_tokens=1000,
+                temperature=0.1
             )
             
-            raw_text = response.text
-            print(f"🔍 Anti-bot detection response: {raw_text[:200]}...")
+            raw_text = response.choices[0].message.content
+            print(f"🔍 NVIDIA Anti-bot detection response: {raw_text[:200]}...")
             
             # Parse JSON response
             try:
